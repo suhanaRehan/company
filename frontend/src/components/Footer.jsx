@@ -11,7 +11,7 @@ export default function Footer() {
     <footer className="relative bg-surface">
       <div className="mx-auto grid max-w-7xl gap-12 px-6 py-16 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p className="text-xl font-bold">{site.name}</p>
+          {site.logo && <img src={site.logo} alt="" className="mb-3 h-10 w-auto" />}<p className="text-xl font-bold">{site.name}</p>
           <p className="mt-3 max-w-xs text-muted">{site.intro}</p>
         </div>
         {col("Company", [["About Us", "/about"], ["Careers", "/careers"], ["Insights", "/insights"], ["Products", "/products"], ["FAQ", "/faq"]])}

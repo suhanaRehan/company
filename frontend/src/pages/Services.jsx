@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
 import FlipCard from "../components/FlipCard";
-import { groups, slug, visuals, serviceDesc, offers, trends, articles } from "../config/site";
+import { groups, slug, visuals, serviceDesc, offers, trends, articles, services } from "../config/site";
 export function Services() {
   return (<>
     <PageHeader title="Services" lead="AI, software and everyday IT services under one roof." />
@@ -11,12 +11,12 @@ export function Services() {
           <h2 className="mb-6 text-2xl font-semibold">{g.title}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {g.items.map((i, k) => {
-              const v = visuals[(gi * 3 + Math.floor(k / 2)) % 4], to = `/services/${slug(i)}`;
+              const v = visuals[(gi * 3 + Math.floor(k / 2)) % 4], to = `/services/${slug(i)}`, img = services.find((s) => s.title === i)?.image || g.image;
               return k % 2 === (gi % 2) ? (
-                <FlipCard key={i} label={g.title} title={i} blurb={serviceDesc[i]} more={`${serviceDesc[i]} ${g.blurb}`} to={to} image={v.src} bg={v.bg} layout={v.layout} aspect="aspect-[3/4] min-h-[26rem]" />
+                <FlipCard key={i} label={g.title} title={i} blurb={serviceDesc[i]} more={`${serviceDesc[i]} ${g.blurb}`} to={to} image={img} bg={v.bg} layout={v.layout} aspect="aspect-[3/4] min-h-[26rem]" />
               ) : (
                 <Link key={i} to={to} className="flex flex-col bg-surface p-8 hover:bg-surface-hover">
-                  <div className="mb-4 h-0.5 w-8 bg-accent" /><p className="text-sm text-muted">{g.title}</p>
+                  <img src={img} alt="" className="mb-6 aspect-video w-full object-cover" /><p className="text-sm text-muted">{g.title}</p>
                   <h3 className="mt-3 text-3xl font-semibold leading-snug">{i}</h3>
                   <p className="mt-4 text-lg text-muted">{serviceDesc[i]} {g.blurb}</p>
                   <ul className="mt-6 space-y-2 text-sm">{offers[g.title].slice(0, 3).map((o) => <li key={o} className="flex items-center gap-3"><span className="h-0.5 w-4 bg-accent" />{o}</li>)}</ul>
@@ -36,7 +36,7 @@ export function ServiceDetail() {
   const gi = groups.findIndex((x) => x.items.some((i) => slug(i) === id));
   if (gi < 0) return <PageHeader title="Service not found" lead="Pick a service from the Services page." />;
   const g = groups[gi], name = g.items.find((i) => slug(i) === id), k = g.items.indexOf(name);
-  const v = visuals[(gi * 3 + k) % 4];
+  const v = visuals[(gi * 3 + k) % 4], s = services.find((x) => x.title === name) || {};
   const news = articles.filter((a) => (cats[g.title] || [a.category]).includes(a.category));
   return (<>
     <section className="mx-auto grid max-w-7xl items-center gap-12 px-6 pb-20 pt-24 lg:grid-cols-2">
@@ -44,16 +44,16 @@ export function ServiceDetail() {
         <div className="mb-4 h-1 w-16 bg-accent" /><p className="text-muted">{g.title}</p>
         <h1 className="mt-3 text-5xl font-semibold leading-tight md:text-7xl">{name}</h1>
         <p className="mt-6 text-2xl">{serviceDesc[name]}</p>
-        <p className="mt-4 max-w-xl text-lg text-muted">{g.desc}</p>
+        <p className="mt-4 max-w-xl text-lg text-muted">{s.details || g.desc}</p>
       </div>
-      <img src={g.image} alt="" className="aspect-[4/5] w-full object-cover" />
+      <img src={s.image || g.image} alt="" className="aspect-[4/5] w-full object-cover" />
     </section>
     <section className="mx-auto grid max-w-7xl gap-4 px-6 pb-20 lg:grid-cols-2">
       <div className="bg-surface p-10 md:p-14">
         <h2 className="text-3xl font-semibold">What you get</h2>
-        <ul className="mt-8 space-y-5 text-xl">{offers[g.title].map((o) => <li key={o} className="flex items-center gap-4"><span className="h-0.5 w-6 bg-accent" />{o}</li>)}</ul>
+        <ul className="mt-8 space-y-5 text-xl">{(s.points || offers[g.title]).map((o) => <li key={o} className="flex items-center gap-4"><span className="h-0.5 w-6 bg-accent" />{o}</li>)}</ul>
       </div>
-      <img src={v.src} alt="" className="aspect-[4/3] w-full object-cover" />
+      <img src={s.image2 || v.src} alt="" className="aspect-[4/3] w-full object-cover" />
     </section>
     <section className="mx-auto max-w-7xl px-6 pb-20">
       <h2 className="mb-8 text-3xl font-semibold">What is shaping {g.title}</h2>

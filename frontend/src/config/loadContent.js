@@ -14,5 +14,9 @@ export async function loadContent() {
         Object.assign(target, value);
       }
     }
+    // Menu and cards are built from the list of services
+    Object.keys(site.serviceDesc).forEach((k) => delete site.serviceDesc[k]);
+    site.services.forEach((s) => { site.serviceDesc[s.title] = s.description; });
+    site.groups.forEach((g) => { g.items = site.services.filter((s) => s.category === g.title).map((s) => s.title); });
   } catch { /* keep defaults */ }
 }

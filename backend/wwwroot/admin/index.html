@@ -1,59 +1,198 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Website CMS</title>
-<style>body{font:15px system-ui;max-width:900px;margin:24px auto;padding:0 16px}textarea,input[type=text],input[type=password],input[type=number]{width:100%;box-sizing:border-box;padding:8px;font:inherit}
-fieldset{margin:8px 0;border:1px solid #ccc}button{margin:4px 4px 4px 0;padding:5px 12px}img{max-height:80px;display:block}</style></head><body>
-<h1>Website CMS</h1>
-<div id="login"><input id="pw" type="password" placeholder="Admin password"><button id="go">Log in</button></div>
-<div id="app" hidden><div id="tabs"></div><div id="editor"></div></div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Website CMS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",system-ui,sans-serif;background:#f4f6fb;color:#1c2333}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer;border:1px solid #d5dae6;background:#fff;color:inherit;border-radius:8px;padding:7px 14px}
+button:hover{border-color:#4f46e5}
+.primary{background:#4f46e5;border-color:#4f46e5;color:#fff;font-weight:600}
+.danger{color:#b42318}
+input,textarea{font:inherit;width:100%;padding:9px 12px;border:1px solid #d5dae6;border-radius:8px;background:#fff;color:inherit}
+textarea{resize:vertical;field-sizing:content}
+input:focus,textarea:focus{outline:2px solid #4f46e5;border-color:transparent}
+input[type=checkbox]{width:18px;height:18px}
+#login{max-width:360px;margin:15vh auto;background:#fff;padding:32px;border-radius:16px;box-shadow:0 10px 30px #1c233318;display:grid;gap:14px}
+#app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+nav{background:#151a2d;color:#c9cfe2;padding:20px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+nav h2{color:#fff;margin:0 8px 16px;font-size:18px}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit}
+nav button:hover{background:#ffffff14}
+nav button.on{background:#4f46e5;color:#fff}
+header{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #e3e7f0;padding:14px 28px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{margin:0;font-size:20px}
+#editor{padding:24px 28px;max-width:860px}
+details,.card{background:#fff;border:1px solid #e3e7f0;border-radius:12px;margin-bottom:12px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600}
+.row{margin:12px 0}
+.row>label{display:block;font-size:13px;font-weight:600;color:#5b647a;margin-bottom:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+img{display:block;max-height:120px;max-width:100%;margin:8px 0;border-radius:8px;border:1px solid #e3e7f0}
+#toast{position:fixed;right:20px;bottom:20px;background:#151a2d;color:#fff;padding:12px 18px;border-radius:10px}
+@media(max-width:720px){#app{display:block}nav{position:static;height:auto}}
+h2{font-size:17px;margin:4px 0 12px}
+</style>
+</head>
+<body>
+<form id="login">
+  <h2 style="margin:0">Website CMS</h2>
+  <input id="pw" type="password" placeholder="Admin password" required autofocus>
+  <button class="primary">Log in</button>
+</form>
+<div id="app" hidden>
+  <nav><h2>Website CMS</h2><div id="tabs"></div></nav>
+  <main>
+    <header><h1 id="title">Welcome</h1><button id="save" class="primary" hidden>Save changes</button></header>
+    <div id="editor"><div class="card">Choose a section on the left to start editing.</div></div>
+  </main>
+</div>
+<div id="toast" hidden></div>
 <script>
 const $=id=>document.getElementById(id);
-const el=(tag,text,click)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(click)e.onclick=click;return e};
-let content={};
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const names={articles:'Articles',contact:'Contact details',faqs:'FAQs',featured:'Featured',groups:'Service groups',hero:'Home banner',nav:'Menu',offers:'Offers',perks:'Career perks',products:'Products',roles:'Job roles',serviceDesc:'Service descriptions',site:'Company info',stats:'Statistics',stepExtras:'Process details',steps:'Process steps',team:'Team',trends:'Trends',values:'Company values',visuals:'Visuals',whyUs:'Why choose us'};
+const nice=k=>names[k]||String(k).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
+let content={},current=null,timer;
+const dirty=new Set(),opened=new WeakSet();
+const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3000)};
 const send=(url,method,body)=>fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const changed=()=>{dirty.add(current);$('save').textContent='Save changes •'};
+const summaryOf=v=>typeof v==='string'?v:v&&typeof v==='object'?Object.values(v).map(summaryOf).find(s=>s&&!s.startsWith('/'))||'':'';
+const redraw=()=>{const y=scrollY;draw();scrollTo(0,y)};
+const action=(text,run,cls='')=>el('button',{type:'button',textContent:text,className:cls,onclick:()=>{run();changed();redraw()}});
 
-function field(obj,key,redraw){
-  const v=obj[key],box=el('div');
-  if(v!==null&&typeof v==='object'){
-    const isList=Array.isArray(v);
-    Object.keys(v).forEach(k=>{
-      const set=el('fieldset');set.append(el('legend',isList?'#'+(+k+1):k),field(v,k,redraw));
-      if(isList){
-        if(+k>0)set.append(el('button','Move up',()=>{[v[k-1],v[k]]=[v[k],v[k-1]];redraw()}));
-        if(v.length>1)set.append(el('button','Remove',()=>{v.splice(k,1);redraw()}));
-      } else if(['serviceDesc','offers','trends'].includes(key)) set.append(el('button','Rename',()=>{
-        const n=prompt('New name',k);if(n&&!(n in v)){v[n]=v[k];delete v[k];redraw()}}));
-      box.append(set)});
-    if(isList&&v.length)box.append(el('button','+ Add item',()=>{v.push(structuredClone(v.at(-1)));redraw()}));
-    return box;
+function input(obj,key){
+  const v=obj[key];
+  if(typeof v==='boolean')return el('input',{type:'checkbox',checked:v,onchange:e=>{obj[key]=e.target.checked;changed()}});
+  const num=typeof v==='number';
+  const box=el(num?'input':'textarea',{value:v??'',oninput:e=>{obj[key]=num?Number(e.target.value):e.target.value;changed()}});
+  if(num)box.type='number';else box.rows=1;
+  if(!(['src','image','image2','logo'].includes(key)||/^\/(images|videos|uploads)\//.test(v)))return box;
+  const wrap=el('div',{},box);
+  if(/\.(jpe?g|png|webp|gif|svg)$/i.test(v)){
+    // Original images are served by the website, uploaded ones by this server
+    const base=v.startsWith('/images/')&&location.port==='5000'?'http://localhost:5173':'';
+    wrap.append(el('img',{src:base+v,alt:''}));
   }
-  if(typeof v==='boolean'){const c=el('input');c.type='checkbox';c.checked=v;c.onchange=()=>obj[key]=c.checked;return c}
-  const input=el(typeof v==='number'?'input':'textarea');
-  if(typeof v==='number')input.type='number';else input.rows=String(v).length>80?4:1;
-  input.value=v??'';
-  input.oninput=()=>obj[key]=typeof v==='number'?Number(input.value):input.value;
-  box.append(input);
-  if(['src','image'].includes(key)||/^\/(images|videos|uploads)\//.test(v)){
-    const f=el('input');f.type='file';f.accept='image/*,video/mp4,video/webm';
-    f.onchange=async()=>{const d=new FormData();d.append('file',f.files[0]);
-      const r=await fetch('/api/admin/upload',{method:'POST',body:d});
-      if(!r.ok)return alert('Upload failed');obj[key]=(await r.json()).url;redraw()};
-    if(String(v).startsWith('/uploads/')&&!/mp4|webm/.test(v)){const i=el('img');i.src=v;box.append(i)}
-    box.append(f);
-  }
+  wrap.append(el('input',{type:'file',accept:'image/*,video/mp4,video/webm',onchange:async e=>{
+    const data=new FormData();data.append('file',e.target.files[0]);
+    const r=await fetch('/api/admin/upload',{method:'POST',body:data});
+    if(!r.ok)return toast('Upload failed');
+    obj[key]=(await r.json()).url;changed();redraw();toast('Uploaded. Now click Save.');
+  }}));
+  return wrap;
+}
+
+function fields(obj,key,parentIsList){
+  const v=obj[key];
+  if(v===null||typeof v!=='object')return input(obj,key);
+  const list=Array.isArray(v),box=el('div');
+  // A short list of texts inside a list is one record, e.g. title + description
+  const fixed=list&&parentIsList&&v.every(x=>typeof x!=='object');
+  Object.keys(v).forEach(k=>{
+    const item=v[k],label=list?(fixed?'Field '+(+k+1):'Item '+(+k+1)):nice(k);
+    const buttons=el('div',{className:'actions'});
+    if(list&&!fixed){
+      if(+k>0)buttons.append(action('↑ Move up',()=>{[v[k-1],v[k]]=[v[k],v[k-1]]}));
+      if(v.length>1)buttons.append(action('Remove',()=>{if(confirm('Remove this item?'))v.splice(k,1)},'danger'));
+    }else if(!list&&['serviceDesc','offers','trends'].includes(key)){
+      buttons.append(action('Rename',()=>{const n=prompt('New name',k);if(n&&!(n in v)){v[n]=v[k];delete v[k]}}));
+    }
+    if(item&&typeof item==='object'){
+      const d=el('details',{open:opened.has(item)},
+        el('summary',{textContent:list?label+'  ·  '+summaryOf(item).slice(0,60):label}),
+        fields(v,k,list),buttons);
+      d.ontoggle=()=>d.open?opened.add(item):opened.delete(item);
+      box.append(d);
+    }else box.append(el('div',{className:'row'},el('label',{textContent:label}),input(v,k),buttons));
+  });
+  if(list&&!fixed&&v.length)box.append(action('+ Add item',()=>v.push(structuredClone(v.at(-1)))));
   return box;
 }
-function open(key){
-  const draw=()=>$('editor').replaceChildren(el('h2',key),field(content,key,draw),el('button','Save '+key,async()=>{
-    const r=await send('/api/admin/content/'+key,'PUT',content[key]);alert(r.ok?'Saved':'Save failed. Log in again.')}));
-  draw();
+
+// page: [heading, section, fields to hide]
+const PAGES={
+ 'Home page':[['Hero banner','hero'],['Featured cards','featured'],['Statistics','stats'],['Why choose us','whyUs'],['How we work: steps','steps'],['How we work: step images and points','stepExtras']],
+ 'Services':[],
+ 'Products page':[['Products','products']],
+ 'Insights page':[['Articles','articles']],
+ 'About page':[['Team','team']],
+ 'Careers page':[['Job roles (each has its own page)','jobs'],['Career perks','perks']],
+ 'FAQ page':[['Questions','faqs']],
+ 'Company info':[['Company name and logo','site'],['Company values','values'],['Contact details','contact']],
+ 'Navbar links':[['Menu','nav']]
+};
+const blank={jobs:{title:'New job',department:'',location:'',type:'Full time',salary:'',description:'',responsibilities:['New item'],requirements:['New item']}};
+const panel=(title,...kids)=>el('div',{className:'card'},el('h2',{textContent:title}),...kids);
+const button=(text,key,run,cls='')=>el('button',{type:'button',textContent:text,className:cls,onclick:()=>{run();dirty.add(key);$('save').textContent='Save changes •';redraw()}});
+// remember which section an edit belongs to
+const scoped=(key,node)=>{const mark=()=>{current=key;};for(const t of ['input','change','click'])node.addEventListener(t,mark,true);return node};
+function services(){
+  return content.groups.map(g=>panel(g.title,
+    ...content.services.filter(s=>s.category===g.title).map(s=>{
+      const d=el('details',{open:opened.has(s)},el('summary',{textContent:s.title+'  (own page)'}),
+        ...Object.keys(s).filter(k=>k!=='category').map(k=>el('div',{className:'row'},
+          el('label',{textContent:{image:'Main image (card and page)',image2:'Second image (page)',description:'Short description',details:'Page text',points:'What you get'}[k]||nice(k)}),
+          scoped('services',fields(s,k,false)))),
+        button('Delete service','services',()=>{if(confirm('Delete '+s.title+'?'))content.services.splice(content.services.indexOf(s),1)},'danger'));
+      d.ontoggle=()=>d.open?opened.add(s):opened.delete(s);
+      return d;
+    }),
+    button('+ Add service to '+g.title,'services',()=>{
+      const title=prompt('Name of the new service');if(!title)return;
+      if(content.services.some(s=>s.title.toLowerCase()===title.toLowerCase()))return toast('That name already exists');
+      const s={title,category:g.title,description:'',details:'',image:'',image2:'',points:['New point']};
+      content.services.push(s);opened.add(s);
+    },'primary')));
+}
+function draw(){
+  const page=$('title').textContent;
+  $('editor').replaceChildren(...page==='Services'?services():PAGES[page].map(([title,key])=>{
+    const p=panel(title,scoped(key,fields(content,key,false)));
+    if(blank[key])p.append(button('+ Add job role',key,()=>content[key].push(structuredClone(blank[key]))));
+    return p;
+  }));
+}
+function select(page,tabButton){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===tabButton));
+  current=page;$('title').textContent=page||'Messages';
+  $('save').hidden=!page;$('save').textContent=dirty.size?'Save changes •':'Save changes';
+  scrollTo(0,0);if(page)draw();else{current=null;messages()}
 }
 async function messages(){
-  const list=await (await fetch('/api/admin/messages')).json();
-  $('editor').replaceChildren(el('h2','Messages'),...list.map(m=>{const p=el('pre',`${m.createdAt}\n${m.name} <${m.email}> ${m.phone||''}\n${m.service||''}\n${m.text}`);p.style.whiteSpace='pre-wrap';return p}));
+  const r=await fetch('/api/admin/messages');
+  if(!r.ok)return toast('Please reload and log in again');
+  const list=await r.json();
+  if($('title').textContent!=='Messages')return;
+  $('editor').replaceChildren(...list.length?list.map(m=>el('div',{className:'card'},
+    el('strong',{textContent:m.name}),
+    el('div',{textContent:[m.email,m.phone,m.service].filter(Boolean).join(' · ')}),
+    el('p',{textContent:m.text,style:'white-space:pre-wrap'}),
+    el('small',{textContent:new Date(m.createdAt.replace(/Z?$/,'Z')).toLocaleString()}))):[el('div',{className:'card',textContent:'No messages yet.'})]);
 }
-async function start(){
+$('save').onclick=async()=>{
+  for(const key of [...dirty]){
+    const r=await send('/api/admin/content/'+key,'PUT',content[key]);
+    if(!r.ok)return toast('Save failed. Please reload and log in again.');
+    dirty.delete(key);
+  }
+  $('save').textContent='Save changes';toast('Saved');
+};
+$('login').onsubmit=async e=>{
+  e.preventDefault();
+  const r=await send('/api/login','POST',{password:$('pw').value});
+  if(!r.ok)return toast('Wrong password, or no password set');
   content=await (await fetch('/api/content')).json();
+  const tab=(text,key)=>{const b=el('button',{type:'button',textContent:text});b.onclick=()=>select(key,b);return b};
+  content.site.logo??='';
+  $('tabs').replaceChildren(...Object.keys(PAGES).map(p=>tab(p,p)),tab('✉ Messages',null));
   $('login').hidden=true;$('app').hidden=false;
-  $('tabs').replaceChildren(...Object.keys(content).sort().map(k=>el('button',k,()=>open(k))),el('button','Messages',messages));
-}
-$('go').onclick=async()=>{const r=await send('/api/login','POST',{password:$('pw').value});r.ok?start():alert('Wrong password, or no password set')};
-</script></body></html>
+};
+onbeforeunload=e=>{if(dirty.size)e.preventDefault()};
+</script>
+</body>
+</html>

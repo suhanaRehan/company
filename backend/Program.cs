@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddDbContext<Db>(o => o.UseSqlite(builder.Configuration.GetConnectionString("Db")));
+builder.Services.AddDbContext<Db>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("Db")));
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
 {
     o.Cookie.SameSite = SameSiteMode.Strict;
@@ -34,12 +34,12 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<Db>();
     db.Database.EnsureCreated();
-    if (!db.Sections.Any())
-    {
-        var seed = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "seed.json")))!.AsObject();
-        foreach (var (key, value) in seed) db.Sections.Add(new Section { Key = key, Json = value!.ToJsonString() });
-        db.SaveChanges();
-    }
+    // Adds any section that is not in the database yet; saved edits are kept
+    var seed = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "seed.json")))!.AsObject();
+    var have = db.Sections.Select(s => s.Key).ToList();
+    foreach (var (key, value) in seed)
+        if (!have.Contains(key)) db.Sections.Add(new Section { Key = key, Json = value!.ToJsonString() });
+    db.SaveChanges();
 }
 
 app.UseStaticFiles();

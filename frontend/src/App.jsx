@@ -10,7 +10,7 @@ import Legal from "./pages/Legal";
 import Contact from "./pages/Contact";
 import { Services, ServiceDetail } from "./pages/Services";
 import { About, Leadership, Approach } from "./pages/About";
-import { Careers, Life } from "./pages/Careers";
+import { Careers, Life, Job } from "./pages/Careers";
 import { Insights, Article, Products } from "./pages/Insights";
 import { site } from "./config/site";
 export default function App() {
@@ -40,6 +40,7 @@ export default function App() {
             <Route path="/about/approach" element={<Approach />} />
             <Route path="/careers" element={<Careers />} />
             <Route path="/careers/life" element={<Life />} />
+            <Route path="/careers/:id" element={<Job />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/faq" element={<Faq />} />
             <Route path="/terms" element={<Legal doc="terms" />} />
