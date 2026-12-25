@@ -6,14 +6,17 @@ export default function Contact() {
   const [f, setF] = useState({ name: "", email: "", phone: "", service: "", message: "" });
   const [err, setErr] = useState({}); const [sent, setSent] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const x = {};
     if (!f.name.trim()) x.name = "Please enter your name.";
     if (!/^\S+@\S+\.\S+$/.test(f.email)) x.email = "Please enter a valid email.";
     if (f.message.trim().length < 10) x.message = "Please write a few words about your project.";
     setErr(x);
-    if (!Object.keys(x).length) { /* TODO: POST f to the .NET API (/api/contact) */ setSent(true); }
+    if (Object.keys(x).length) return;
+    const res = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) }).catch(() => null);
+    if (res?.ok) setSent(true);
+    else setErr({ message: "Could not send your message. Please try again." });
   };
   return (<>
     <PageHeader title="Contact us" lead="Tell us about your project. We reply within one working day." />

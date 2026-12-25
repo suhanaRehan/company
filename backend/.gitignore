@@ -1,0 +1,6 @@
+bin/
+obj/
+.vs/
+cms.db*
+wwwroot/uploads/
+appsettings.Development.json

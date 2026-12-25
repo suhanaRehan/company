@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Website CMS</title>
+<style>body{font:15px system-ui;max-width:900px;margin:24px auto;padding:0 16px}textarea,input[type=text],input[type=password],input[type=number]{width:100%;box-sizing:border-box;padding:8px;font:inherit}
+fieldset{margin:8px 0;border:1px solid #ccc}button{margin:4px 4px 4px 0;padding:5px 12px}img{max-height:80px;display:block}</style></head><body>
+<h1>Website CMS</h1>
+<div id="login"><input id="pw" type="password" placeholder="Admin password"><button id="go">Log in</button></div>
+<div id="app" hidden><div id="tabs"></div><div id="editor"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,text,click)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(click)e.onclick=click;return e};
+let content={};
+const send=(url,method,body)=>fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+
+function field(obj,key,redraw){
+  const v=obj[key],box=el('div');
+  if(v!==null&&typeof v==='object'){
+    const isList=Array.isArray(v);
+    Object.keys(v).forEach(k=>{
+      const set=el('fieldset');set.append(el('legend',isList?'#'+(+k+1):k),field(v,k,redraw));
+      if(isList){
+        if(+k>0)set.append(el('button','Move up',()=>{[v[k-1],v[k]]=[v[k],v[k-1]];redraw()}));
+        if(v.length>1)set.append(el('button','Remove',()=>{v.splice(k,1);redraw()}));
+      } else if(['serviceDesc','offers','trends'].includes(key)) set.append(el('button','Rename',()=>{
+        const n=prompt('New name',k);if(n&&!(n in v)){v[n]=v[k];delete v[k];redraw()}}));
+      box.append(set)});
+    if(isList&&v.length)box.append(el('button','+ Add item',()=>{v.push(structuredClone(v.at(-1)));redraw()}));
+    return box;
+  }
+  if(typeof v==='boolean'){const c=el('input');c.type='checkbox';c.checked=v;c.onchange=()=>obj[key]=c.checked;return c}
+  const input=el(typeof v==='number'?'input':'textarea');
+  if(typeof v==='number')input.type='number';else input.rows=String(v).length>80?4:1;
+  input.value=v??'';
+  input.oninput=()=>obj[key]=typeof v==='number'?Number(input.value):input.value;
+  box.append(input);
+  if(['src','image'].includes(key)||/^\/(images|videos|uploads)\//.test(v)){
+    const f=el('input');f.type='file';f.accept='image/*,video/mp4,video/webm';
+    f.onchange=async()=>{const d=new FormData();d.append('file',f.files[0]);
+      const r=await fetch('/api/admin/upload',{method:'POST',body:d});
+      if(!r.ok)return alert('Upload failed');obj[key]=(await r.json()).url;redraw()};
+    if(String(v).startsWith('/uploads/')&&!/mp4|webm/.test(v)){const i=el('img');i.src=v;box.append(i)}
+    box.append(f);
+  }
+  return box;
+}
+function open(key){
+  const draw=()=>$('editor').replaceChildren(el('h2',key),field(content,key,draw),el('button','Save '+key,async()=>{
+    const r=await send('/api/admin/content/'+key,'PUT',content[key]);alert(r.ok?'Saved':'Save failed. Log in again.')}));
+  draw();
+}
+async function messages(){
+  const list=await (await fetch('/api/admin/messages')).json();
+  $('editor').replaceChildren(el('h2','Messages'),...list.map(m=>{const p=el('pre',`${m.createdAt}\n${m.name} <${m.email}> ${m.phone||''}\n${m.service||''}\n${m.text}`);p.style.whiteSpace='pre-wrap';return p}));
+}
+async function start(){
+  content=await (await fetch('/api/content')).json();
+  $('login').hidden=true;$('app').hidden=false;
+  $('tabs').replaceChildren(...Object.keys(content).sort().map(k=>el('button',k,()=>open(k))),el('button','Messages',messages));
+}
+$('go').onclick=async()=>{const r=await send('/api/login','POST',{password:$('pw').value});r.ok?start():alert('Wrong password, or no password set')};
+</script></body></html>
